@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -23,14 +24,24 @@ func NewSwitchableModel(initial ModelService) *SwitchableModel {
 	return &SwitchableModel{current: initial}
 }
 
+var errNoModel = errors.New("no model configured")
+
 // Generate implements ModelService.
 func (m *SwitchableModel) Generate(ctx context.Context, req GenerateRequest) (GenerateResponse, error) {
-	return m.snapshot().Generate(ctx, req)
+	current := m.snapshot()
+	if current == nil {
+		return GenerateResponse{}, errNoModel
+	}
+	return current.Generate(ctx, req)
 }
 
 // Summarize implements ModelService.
 func (m *SwitchableModel) Summarize(ctx context.Context, content string) (string, error) {
-	return m.snapshot().Summarize(ctx, content)
+	current := m.snapshot()
+	if current == nil {
+		return "", errNoModel
+	}
+	return current.Summarize(ctx, content)
 }
 
 // Set redirects future calls to ms.

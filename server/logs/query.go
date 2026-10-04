@@ -3,6 +3,7 @@ package logs
 import (
 	"bufio"
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -52,12 +53,13 @@ func (s *Service) Query(opts QueryOptions) (QueryResult, error) {
 	total := len(records)
 	offset, limit := resolvePagination(opts, total)
 
-	end := offset + limit
-	if end > total {
-		end = total
-	}
-	if offset > total {
+	// Clamp before adding so a huge offset or limit can't overflow.
+	if offset < 0 || offset > total {
 		offset = total
+	}
+	end := total
+	if limit < total-offset {
+		end = offset + limit
 	}
 	page := records[offset:end]
 
@@ -155,15 +157,22 @@ func sortRecords(records []Record, opts QueryOptions) {
 	})
 }
 
+// maxPageSize caps both pagination styles so one request can't ask for an
+// unbounded page.
+const maxPageSize = 1000
+
 func resolvePagination(opts QueryOptions, total int) (offset, limit int) {
 	if opts.Page > 0 || opts.PageSize > 0 {
-		pageSize := opts.PageSize
+		pageSize := min(opts.PageSize, maxPageSize)
 		if pageSize <= 0 {
 			pageSize = 100
 		}
 		page := opts.Page
 		if page <= 0 {
 			page = 1
+		}
+		if page-1 > math.MaxInt/pageSize {
+			return math.MaxInt, pageSize
 		}
 		return (page - 1) * pageSize, pageSize
 	}
@@ -172,8 +181,8 @@ func resolvePagination(opts QueryOptions, total int) (offset, limit int) {
 	if limit <= 0 {
 		limit = 100
 	}
-	if limit > 1000 {
-		limit = 1000
+	if limit > maxPageSize {
+		limit = maxPageSize
 	}
 	offset = 0
 	if opts.Cursor != "" {

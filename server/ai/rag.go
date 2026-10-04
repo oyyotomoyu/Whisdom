@@ -2,6 +2,8 @@ package ai
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"sort"
 	"strings"
 
@@ -50,9 +52,16 @@ func (r *VectorRAG) Retrieve(ctx context.Context, query string) ([]ContextChunk,
 		return nil, nil
 	}
 
+	if r.store == nil || r.embedder == nil {
+		return nil, errors.New("RAG service is not configured")
+	}
+
 	vectors, err := r.embedder.Embed(ctx, []string{query})
 	if err != nil {
 		return nil, err
+	}
+	if len(vectors) != 1 {
+		return nil, fmt.Errorf("embedder returned %d vectors for 1 query", len(vectors))
 	}
 	queryVector := vectors[0]
 

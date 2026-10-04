@@ -79,3 +79,39 @@ func TestCreateRoleRejectsDuplicateName(t *testing.T) {
 		t.Error("CreateRole should reject a duplicate role name")
 	}
 }
+
+func TestAllPermissionsAreUnique(t *testing.T) {
+	t.Parallel()
+	if got := dedupe(AllPermissions); len(got) != len(AllPermissions) {
+		t.Errorf("AllPermissions has duplicates: %d unique of %d", len(got), len(AllPermissions))
+	}
+}
+
+func TestDefaultRolesHaveNoDuplicatePermissions(t *testing.T) {
+	t.Parallel()
+	for _, r := range defaultRoles() {
+		if len(dedupe(r.Permissions)) != len(r.Permissions) {
+			t.Errorf("role %q has duplicate permissions", r.Name)
+		}
+		if err := validatePermissions(r.Permissions); err != nil {
+			t.Errorf("role %q: %v", r.Name, err)
+		}
+	}
+}
+
+func TestDedupe(t *testing.T) {
+	t.Parallel()
+	got := dedupe([]Permission{"b", "a", "b", "a", "c"})
+	want := []Permission{"b", "a", "c"}
+	if len(got) != len(want) {
+		t.Fatalf("dedupe = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("dedupe = %v, want %v (order must be kept)", got, want)
+		}
+	}
+	if got := dedupe(nil); got == nil || len(got) != 0 {
+		t.Errorf("dedupe(nil) = %v, want empty non-nil", got)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -22,7 +23,18 @@ func newTestApp(t *testing.T) (*App, http.Handler) {
 	if err != nil {
 		t.Fatalf("logs.NewService: %v", err)
 	}
-	t.Cleanup(func() { logSvc.Close() })
+
+	// Background jobs can finish after the test does. Once the test is over
+	// their log lines are dropped, so nothing writes into the temp dir while
+	// it's being removed.
+	var hookMu sync.Mutex
+	testDone := false
+	t.Cleanup(func() {
+		hookMu.Lock()
+		testDone = true
+		hookMu.Unlock()
+		logSvc.Close()
+	})
 
 	store := system.NewStore("/training/default/")
 	store.SeedDefaultRoles()
@@ -30,7 +42,13 @@ func newTestApp(t *testing.T) (*App, http.Handler) {
 	embedder := ai.NewHashEmbedder()
 	store.SetMaterialProcessor(ai.NewMaterialProcessor(embedder))
 	store.SetTrainingRunner(ai.NewSimulatedTrainingRunner())
-	store.SetLogHook(func(status, content string) { _ = logSvc.Log(status, "", "", content) })
+	store.SetLogHook(func(status, content string) {
+		hookMu.Lock()
+		defer hookMu.Unlock()
+		if !testDone {
+			_ = logSvc.Log(status, "", "", content)
+		}
+	})
 
 	modelCfg := config.ModelConfig{Provider: "stub", Name: "stub"}
 	switchableModel := ai.NewSwitchableModel(ai.NewStubModel())
@@ -310,5 +328,14 @@ func TestConfigPathValidation(t *testing.T) {
 	rec = doJSON(t, handler, http.MethodPatch, "/api/v1/config", token, updateConfigRequest{TrainingMaterialPath: "/training/support/"})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("PATCH /config with valid path = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestHealthBody(t *testing.T) {
+	t.Parallel()
+	_, handler := newTestApp(t)
+	rec := doJSON(t, handler, http.MethodGet, "/api/v1/health", "", nil)
+	if h := decodeBody[healthResponse](t, rec); h.Status != "ok" || h.Model == "" {
+		t.Errorf("health = %+v", h)
 	}
 }

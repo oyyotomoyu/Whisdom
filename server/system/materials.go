@@ -2,6 +2,7 @@ package system
 
 import (
 	"context"
+	"fmt"
 	"strconv"
 	"time"
 )
@@ -36,10 +37,11 @@ func (s *Store) CreateMaterialFromSource(id, filename, materialType, uploadedByI
 		StoragePath:     storagePath,
 	}
 	s.materials[m.ID] = m
+	snapshot := *m
 	s.mu.Unlock()
 
 	s.startProcessing(m.ID)
-	return m
+	return &snapshot
 }
 
 // startProcessing runs the configured MaterialProcessor in the background
@@ -62,6 +64,10 @@ func (s *Store) startProcessing(id string) {
 
 		s.mu.RLock()
 		m, ok := s.materials[id]
+		var snapshot Material
+		if ok {
+			snapshot = *m
+		}
 		s.mu.RUnlock()
 		if !ok {
 			return
@@ -69,7 +75,7 @@ func (s *Store) startProcessing(id string) {
 
 		ctx, cancel := context.WithTimeout(context.Background(), materialProcessingTimeout)
 		defer cancel()
-		processed, err := processor.Process(ctx, m)
+		processed, err := processSafely(ctx, processor, &snapshot)
 
 		s.mu.Lock()
 		cur, ok := s.materials[id]
@@ -98,6 +104,21 @@ func (s *Store) startProcessing(id string) {
 	}()
 }
 
+// processSafely runs a material processor, converting a panic into an error
+// so a buggy processor fails one material instead of crashing the server.
+func processSafely(ctx context.Context, p MaterialProcessor, m *Material) (chunks []ProcessedChunk, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("material processor panicked: %v", r)
+		}
+	}()
+	return p.Process(ctx, m)
+}
+
+// Every exported read of a Material returns a copy. Background processing
+// updates the stored Material under s.mu, so handing out the stored pointer
+// would let callers read it while it's being written.
+
 // ListMaterials returns all materials, most recently uploaded first.
 func (s *Store) ListMaterials() []*Material {
 	s.mu.RLock()
@@ -105,7 +126,8 @@ func (s *Store) ListMaterials() []*Material {
 
 	out := make([]*Material, 0, len(s.materials))
 	for _, m := range s.materials {
-		out = append(out, m)
+		cp := *m
+		out = append(out, &cp)
 	}
 	for i := 1; i < len(out); i++ {
 		for j := i; j > 0 && out[j].UploadedAt.After(out[j-1].UploadedAt); j-- {
@@ -123,7 +145,8 @@ func (s *Store) GetMaterial(id string) (*Material, error) {
 	if !ok {
 		return nil, ErrNotFound
 	}
-	return m, nil
+	cp := *m
+	return &cp, nil
 }
 
 // MaterialChunks returns the embedded chunks stored for a ready material.
@@ -143,7 +166,8 @@ func (s *Store) UpdateMaterialDestination(id, destinationPath string) (*Material
 		return nil, ErrNotFound
 	}
 	m.DestinationPath = destinationPath
-	return m, nil
+	cp := *m
+	return &cp, nil
 }
 
 // DeleteMaterial removes a material's record and returns it so the caller
@@ -157,7 +181,8 @@ func (s *Store) DeleteMaterial(id string) (*Material, error) {
 	}
 	delete(s.materials, id)
 	delete(s.chunks, id)
-	return m, nil
+	cp := *m
+	return &cp, nil
 }
 
 // ReprocessMaterial resets a material to "processing" and restarts the
@@ -172,8 +197,9 @@ func (s *Store) ReprocessMaterial(id string) (*Material, error) {
 	m.Status = MaterialProcessing
 	m.RAGAvailable = false
 	delete(s.chunks, id)
+	snapshot := *m
 	s.mu.Unlock()
 
 	s.startProcessing(id)
-	return m, nil
+	return &snapshot, nil
 }

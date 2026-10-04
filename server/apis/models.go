@@ -2,6 +2,7 @@ package apis
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -91,6 +92,9 @@ func (mgr *ModelManager) Targets(ctx context.Context) []system.ModelTarget {
 // Activate switches the live model to the target named by id, constructing
 // a fresh ModelService for it and redirecting the shared SwitchableModel.
 func (mgr *ModelManager) Activate(ctx context.Context, id string) (system.ModelTarget, error) {
+	if mgr.switchable == nil {
+		return system.ModelTarget{}, errors.New("model switching is not configured")
+	}
 	for _, target := range mgr.Targets(ctx) {
 		if target.ID != id {
 			continue

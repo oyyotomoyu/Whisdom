@@ -1,19 +1,31 @@
 package system
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
 
+var errEmailRequired = errors.New("email is required")
+
+// emailKey is the case- and whitespace-insensitive form used to index users
+// by email. Every read and write of usersByEmail must go through it.
+func emailKey(email string) string {
+	return strings.ToLower(strings.TrimSpace(email))
+}
+
 // CreateUser adds a new account. passwordHash must already be hashed by the
 // caller (see auth.go); the store never sees plaintext passwords.
 func (s *Store) CreateUser(name, email, passwordHash, roleID string) (*User, error) {
-	emailKey := strings.ToLower(strings.TrimSpace(email))
+	key := emailKey(email)
+	if key == "" {
+		return nil, errEmailRequired
+	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if _, exists := s.usersByEmail[emailKey]; exists {
+	if _, exists := s.usersByEmail[key]; exists {
 		return nil, fmt.Errorf("%w: email already registered", ErrConflict)
 	}
 	if _, ok := s.roles[roleID]; !ok {
@@ -30,7 +42,7 @@ func (s *Store) CreateUser(name, email, passwordHash, roleID string) (*User, err
 		CreatedAt:    timeNow(),
 	}
 	s.users[user.ID] = user
-	s.usersByEmail[emailKey] = user.ID
+	s.usersByEmail[key] = user.ID
 	return user, nil
 }
 
@@ -54,15 +66,17 @@ func (s *Store) GetUser(id string) (*User, error) {
 
 // GetUserByEmail looks up an account by email, case-insensitively.
 func (s *Store) GetUserByEmail(email string) (*User, error) {
-	emailKey := strings.ToLower(strings.TrimSpace(email))
-
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	id, ok := s.usersByEmail[emailKey]
+	id, ok := s.usersByEmail[emailKey(email)]
 	if !ok {
 		return nil, ErrNotFound
 	}
-	return s.users[id], nil
+	user, ok := s.users[id]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	return user, nil
 }
 
 // UserPatch describes a partial update; nil fields are left unchanged.
@@ -74,7 +88,8 @@ type UserPatch struct {
 	PasswordHash *string
 }
 
-// UpdateUser applies a partial update to an existing account.
+// UpdateUser applies a partial update to an existing account. Every field is
+// validated before any is applied, so a rejected patch changes nothing.
 func (s *Store) UpdateUser(id string, patch UserPatch) (*User, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -88,15 +103,24 @@ func (s *Store) UpdateUser(id string, patch UserPatch) (*User, error) {
 		if _, ok := s.roles[*patch.RoleID]; !ok {
 			return nil, fmt.Errorf("%w: role", ErrNotFound)
 		}
-		user.RoleID = *patch.RoleID
 	}
-	if patch.Email != nil && !strings.EqualFold(*patch.Email, user.Email) {
-		emailKey := strings.ToLower(strings.TrimSpace(*patch.Email))
-		if _, exists := s.usersByEmail[emailKey]; exists {
+	oldKey, newKey := emailKey(user.Email), ""
+	if patch.Email != nil {
+		newKey = emailKey(*patch.Email)
+		if newKey == "" {
+			return nil, errEmailRequired
+		}
+		if ownerID, exists := s.usersByEmail[newKey]; exists && ownerID != user.ID {
 			return nil, fmt.Errorf("%w: email already registered", ErrConflict)
 		}
-		delete(s.usersByEmail, strings.ToLower(user.Email))
-		s.usersByEmail[emailKey] = user.ID
+	}
+
+	if patch.RoleID != nil {
+		user.RoleID = *patch.RoleID
+	}
+	if patch.Email != nil {
+		delete(s.usersByEmail, oldKey)
+		s.usersByEmail[newKey] = user.ID
 		user.Email = *patch.Email
 	}
 	if patch.Name != nil {
@@ -122,13 +146,16 @@ func (s *Store) DeleteUser(id string) error {
 		return ErrNotFound
 	}
 	delete(s.users, id)
-	delete(s.usersByEmail, strings.ToLower(user.Email))
+	delete(s.usersByEmail, emailKey(user.Email))
 	return nil
 }
 
 // ResolveAuthUser expands a User into the public shape carrying its role
 // name and resolved permission list.
 func (s *Store) ResolveAuthUser(u *User) (*AuthUser, error) {
+	if u == nil {
+		return nil, ErrNotFound
+	}
 	role, err := s.GetRole(u.RoleID)
 	if err != nil {
 		return nil, err

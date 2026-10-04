@@ -1,0 +1,5 @@
+# Functions allowed to have 0% unit test coverage, one per line as
+# "<file relative to server/> <function>". Every entry needs a reason.
+
+main.go main  # Only calls run() and log.Fatal; exiting the test process can't be unit tested.
+main.go run   # Binds a real port and blocks on OS signals; its parts (seedAdministrator, newModelService, newEmbedder) are tested.

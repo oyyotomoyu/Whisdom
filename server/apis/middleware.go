@@ -107,6 +107,9 @@ func (a *App) requirePermission(perm system.Permission) func(http.Handler) http.
 // permission (e.g. the training material path accepts config.manage OR
 // materials.path.edit), which the AND-only protected() chain can't express.
 func hasAnyPermission(user *system.AuthUser, perms ...system.Permission) bool {
+	if user == nil {
+		return false
+	}
 	for _, want := range perms {
 		for _, have := range user.Permissions {
 			if have == want {

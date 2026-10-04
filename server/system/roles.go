@@ -1,6 +1,12 @@
 package system
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
+
+var errRoleNameRequired = errors.New("role name is required")
 
 // SeedDefaultRoles populates the four built-in roles if no roles exist yet.
 // It is idempotent so it is safe to call on every startup.
@@ -55,6 +61,9 @@ func (s *Store) RoleByName(name string) (*Role, bool) {
 
 // CreateRole adds a new named permission set.
 func (s *Store) CreateRole(name string, permissions []Permission) (*Role, error) {
+	if strings.TrimSpace(name) == "" {
+		return nil, errRoleNameRequired
+	}
 	if err := validatePermissions(permissions); err != nil {
 		return nil, err
 	}
@@ -75,6 +84,9 @@ func (s *Store) CreateRole(name string, permissions []Permission) (*Role, error)
 
 // UpdateRole patches a role's name and/or permission set.
 func (s *Store) UpdateRole(id string, name *string, permissions *[]Permission) (*Role, error) {
+	if name != nil && strings.TrimSpace(*name) == "" {
+		return nil, errRoleNameRequired
+	}
 	if permissions != nil {
 		if err := validatePermissions(*permissions); err != nil {
 			return nil, err
@@ -89,6 +101,11 @@ func (s *Store) UpdateRole(id string, name *string, permissions *[]Permission) (
 		return nil, ErrNotFound
 	}
 	if name != nil {
+		for _, r := range s.roles {
+			if r.ID != id && r.Name == *name {
+				return nil, fmt.Errorf("%w: role name already exists", ErrConflict)
+			}
+		}
 		role.Name = *name
 	}
 	if permissions != nil {

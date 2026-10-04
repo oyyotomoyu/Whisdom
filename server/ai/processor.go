@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -39,6 +40,12 @@ func NewMaterialProcessor(embedder Embedder) *ChunkEmbedProcessor {
 
 // Process implements system.MaterialProcessor.
 func (p *ChunkEmbedProcessor) Process(ctx context.Context, m *system.Material) ([]system.ProcessedChunk, error) {
+	if m == nil {
+		return nil, errors.New("material is required")
+	}
+	if p.Embedder == nil {
+		return nil, errors.New("no embedder configured")
+	}
 	text := extractText(m)
 	pieces := chunkText(text)
 	if len(pieces) == 0 {

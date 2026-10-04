@@ -52,6 +52,10 @@ func (a *App) handleGetUser(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, account)
 }
 
+// maxPasswordBytes is bcrypt's input limit; HashPassword rejects anything
+// longer.
+const maxPasswordBytes = 72
+
 type createUserRequest struct {
 	Name     string `json:"name"`
 	Email    string `json:"email"`
@@ -68,6 +72,10 @@ func (a *App) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Name == "" || req.Email == "" || req.Role == "" || len(req.Password) < 8 {
 		writeError(w, http.StatusBadRequest, "name, email, role, and a password of at least 8 characters are required")
+		return
+	}
+	if len(req.Password) > maxPasswordBytes {
+		writeError(w, http.StatusBadRequest, "password must be at most 72 bytes")
 		return
 	}
 

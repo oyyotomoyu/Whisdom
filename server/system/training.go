@@ -3,6 +3,7 @@ package system
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -64,7 +65,7 @@ func (s *Store) CreateTrainingJob(materialIDs, correctionIDs []string, createdBy
 	s.mu.Unlock()
 
 	s.runTrainingJob(job.ID)
-	return job, nil
+	return s.GetTrainingJob(job.ID)
 }
 
 // ListTrainingJobs returns all training jobs, newest first.
@@ -72,9 +73,12 @@ func (s *Store) ListTrainingJobs() []*TrainingJob {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
+	// Copies, for the same reason as ListMaterials: the job goroutine updates
+	// the stored job under s.mu.
 	out := make([]*TrainingJob, 0, len(s.trainingJobs))
 	for _, j := range s.trainingJobs {
-		out = append(out, j)
+		cp := *j
+		out = append(out, &cp)
 	}
 	for i := 1; i < len(out); i++ {
 		for j := i; j > 0 && out[j].CreatedAt.After(out[j-1].CreatedAt); j-- {
@@ -92,7 +96,8 @@ func (s *Store) GetTrainingJob(id string) (*TrainingJob, error) {
 	if !ok {
 		return nil, ErrNotFound
 	}
-	return j, nil
+	cp := *j
+	return &cp, nil
 }
 
 func (s *Store) runTrainingJob(id string) {
@@ -130,23 +135,37 @@ func (s *Store) runTrainingJob(id string) {
 		} else {
 			ctx, cancel := context.WithTimeout(context.Background(), trainingJobTimeout)
 			defer cancel()
-			err = runner.Run(ctx, jobSnapshot, materials, corrections)
+			err = runSafely(ctx, runner, jobSnapshot, materials, corrections)
 		}
 
+		// s.log takes s.mu itself, so it must run after the lock is released.
 		s.mu.Lock()
-		defer s.mu.Unlock()
 		job, ok := s.trainingJobs[id]
 		if !ok {
+			s.mu.Unlock()
 			return
 		}
 		job.CompletedAt = timeNow()
 		if err != nil {
 			job.Status = TrainingJobFailed
 			job.Error = err.Error()
+			s.mu.Unlock()
 			s.log("error", "training job "+id+" failed: "+err.Error())
 			return
 		}
 		job.Status = TrainingJobSucceeded
+		s.mu.Unlock()
 		s.log("info", "training job "+id+" succeeded")
 	}()
+}
+
+// runSafely runs a training job, converting a panic into an error so a
+// buggy runner fails one job instead of crashing the server.
+func runSafely(ctx context.Context, runner TrainingRunner, job TrainingJob, materials []*Material, corrections []*Correction) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("training runner panicked: %v", r)
+		}
+	}()
+	return runner.Run(ctx, job, materials, corrections)
 }
