@@ -102,3 +102,12 @@
   font-size: 0.72rem;
   font-weight: 600;
 }
+
+.system-settings { display: flex; flex-direction: column; gap: var(--space-4); }
+.system-settings h2 { margin: 0; font-size: 1rem; }
+.system-setting-card { display: flex; flex-direction: column; gap: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-4); }
+.system-setting-card label { font-weight: 600; }
+.system-setting-card p { margin: 0; color: var(--color-text-muted); font-size: 0.85rem; }
+.system-setting-card input { padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.system-setting-card button { align-self: flex-start; padding: var(--space-2) var(--space-3); }
+.settings-saved { color: var(--color-success); font-size: 0.85rem; }

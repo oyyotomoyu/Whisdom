@@ -3,3 +3,7 @@ export interface ModelInfo {
   name: string;
   active: boolean;
 }
+
+export interface SystemConfig {
+  training_material_path: string;
+}

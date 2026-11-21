@@ -1,37 +1,15 @@
-import { useState } from "react";
 import { useTranslation } from "../../../node_modules/react-i18next";
 import type { Material } from "../../requests/materials/types";
-import { validateDestinationPath } from "../../requests/materials";
 import "./MaterialsTable.css";
 
 interface MaterialsTableProps {
   materials: Material[];
   onDelete: (id: string) => void;
   onReprocess: (id: string) => void;
-  onUpdateDestination: (id: string, destinationPath: string) => Promise<void>;
 }
 
-export function MaterialsTable({ materials, onDelete, onReprocess, onUpdateDestination }: MaterialsTableProps) {
+export function MaterialsTable({ materials, onDelete, onReprocess }: MaterialsTableProps) {
   const { t } = useTranslation("materials");
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [draftPath, setDraftPath] = useState("");
-  const [editError, setEditError] = useState<string | null>(null);
-
-  const startEdit = (material: Material) => {
-    setEditingId(material.id);
-    setDraftPath(material.destinationPath);
-    setEditError(null);
-  };
-
-  const saveEdit = async (id: string) => {
-    const pathError = validateDestinationPath(draftPath);
-    if (pathError) {
-      setEditError(t(`upload.destinationError.${pathError}`));
-      return;
-    }
-    await onUpdateDestination(id, draftPath);
-    setEditingId(null);
-  };
 
   if (materials.length === 0) {
     return <p className="materials-table-empty">{t("table.empty")}</p>;
@@ -67,30 +45,7 @@ export function MaterialsTable({ materials, onDelete, onReprocess, onUpdateDesti
               <td>
                 <span className={`status-pill status-${material.status}`}>{t(`status.${material.status}`)}</span>
               </td>
-              <td>
-                {editingId === material.id ? (
-                  <div className="destination-editor">
-                    <input
-                      value={draftPath}
-                      onChange={(event) => setDraftPath(event.target.value)}
-                      autoFocus
-                    />
-                    {editError && <p className="upload-error">{editError}</p>}
-                    <div className="destination-editor-actions">
-                      <button type="button" onClick={() => saveEdit(material.id)}>
-                        Save
-                      </button>
-                      <button type="button" onClick={() => setEditingId(null)}>
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button type="button" className="link-button" onClick={() => startEdit(material)}>
-                    {material.destinationPath}
-                  </button>
-                )}
-              </td>
+              <td>{material.destinationPath}</td>
               <td>{material.ragAvailable ? "✓" : "—"}</td>
               <td>{material.trainingAvailable ? "✓" : "—"}</td>
               <td>

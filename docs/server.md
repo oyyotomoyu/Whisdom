@@ -325,7 +325,9 @@ Requirements:
 Destination path validation rules:
 
 * Path is required.
-* Path must start with `/`.
+* Path must be absolute. POSIX paths start with `/`; Windows drive paths such
+  as `C:\Whisdom\training\` and UNC paths such as `\\server\share\training`
+  are also accepted.
 * Path cannot contain `..`.
 * Path cannot contain null bytes.
 * Path should be normalized before use.

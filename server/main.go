@@ -10,9 +10,11 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -21,6 +23,7 @@ import (
 	"github.com/whisdom/server/apis"
 	"github.com/whisdom/server/config"
 	"github.com/whisdom/server/logs"
+	"github.com/whisdom/server/storage"
 	"github.com/whisdom/server/system"
 )
 
@@ -67,6 +70,9 @@ func run() error {
 
 	embedder := newEmbedder(cfg)
 	store.SetMaterialProcessor(ai.NewMaterialProcessor(embedder))
+	if err := restoreLibraryMaterials(store, cfg.TrainingMaterialPath); err != nil {
+		return fmt.Errorf("restore material library: %w", err)
+	}
 	store.SetTrainingRunner(ai.NewSimulatedTrainingRunner())
 	store.SetLogHook(func(status, content string) { _ = logSvc.Log(status, "", "", content) })
 
@@ -87,14 +93,21 @@ func run() error {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
-	serveErr := make(chan error, 1)
-	go func() {
-		log.Printf("whisdom server listening on %s", cfg.Addr)
-		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			serveErr <- err
-		}
-		close(serveErr)
-	}()
+	listeners, err := listen(cfg.Addr)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", cfg.Addr, err)
+	}
+
+	serveErr := make(chan error, len(listeners))
+	for _, ln := range listeners {
+		ln := ln
+		log.Printf("whisdom server listening on %s", ln.Addr())
+		go func() {
+			if err := httpServer.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				serveErr <- err
+			}
+		}()
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -114,6 +127,44 @@ func run() error {
 	logSvc.Log(logs.StatusInfo, "", "", "server shutting down")
 	if err := httpServer.Shutdown(shutdownCtx); err != nil {
 		return fmt.Errorf("graceful shutdown: %w", err)
+	}
+	return nil
+}
+
+// restoreLibraryMaterials rebuilds the in-memory material catalog and RAG
+// index from files previously written beneath the configured library path.
+func restoreLibraryMaterials(store *system.Store, libraryPath string) error {
+	if err := os.MkdirAll(libraryPath, 0o755); err != nil {
+		return err
+	}
+	dirs, err := os.ReadDir(libraryPath)
+	if err != nil {
+		return err
+	}
+	for _, dir := range dirs {
+		if !dir.IsDir() || !strings.HasPrefix(dir.Name(), "mat_") {
+			continue
+		}
+		files, err := os.ReadDir(filepath.Join(libraryPath, dir.Name()))
+		if err != nil {
+			return err
+		}
+		for _, file := range files {
+			if file.IsDir() {
+				continue
+			}
+			filename := storage.SanitizeFilename(file.Name())
+			materialType := strings.TrimPrefix(strings.ToLower(filepath.Ext(filename)), ".")
+			if materialType == "" {
+				materialType = "file"
+			}
+			store.CreateMaterialFromSource(
+				dir.Name(), filename, materialType, "system", "System",
+				libraryPath, string(system.MaterialSourceUpload), filename,
+				filepath.Join(libraryPath, dir.Name(), file.Name()),
+			)
+			break
+		}
 	}
 	return nil
 }
@@ -166,6 +217,40 @@ func seedAdministrator(store *system.Store, logSvc *logs.Service) error {
 	fmt.Println("----------------------------------------------------------------")
 
 	return nil
+}
+
+// listen opens the server's listening sockets. When addr has no explicit
+// host (e.g. ":8080"), it binds IPv4 and IPv6 separately instead of relying
+// on a single dual-stack socket: on Windows a dual-stack IPv6 listener does
+// not reliably accept IPv4 loopback (127.0.0.1) connections, which otherwise
+// silently breaks local tools and the Vite dev proxy. An addr with an
+// explicit host (e.g. "127.0.0.1:5555") is bound as given.
+func listen(addr string) ([]net.Listener, error) {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, err
+	}
+	if host != "" {
+		ln, err := net.Listen("tcp", addr)
+		if err != nil {
+			return nil, err
+		}
+		return []net.Listener{ln}, nil
+	}
+
+	var listeners []net.Listener
+	ln4, err4 := net.Listen("tcp4", addr)
+	if err4 == nil {
+		listeners = append(listeners, ln4)
+	}
+	ln6, err6 := net.Listen("tcp6", addr)
+	if err6 == nil {
+		listeners = append(listeners, ln6)
+	}
+	if len(listeners) == 0 {
+		return nil, fmt.Errorf("ipv4: %v; ipv6: %v", err4, err6)
+	}
+	return listeners, nil
 }
 
 func randomPassword() (string, error) {

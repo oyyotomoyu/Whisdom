@@ -10,6 +10,9 @@ func TestValidateDestinationPath(t *testing.T) {
 	}{
 		{"valid", "/rag/sop/", false},
 		{"valid no trailing slash", "/training/company-default", false},
+		{"valid Windows drive path", `C:\Whisdom\training\docs\`, false},
+		{"valid Windows drive path with forward slashes", `D:/Whisdom/training/docs`, false},
+		{"valid Windows UNC path", `\\server\share\training`, false},
 		{"empty", "", true},
 		{"blank", "   ", true},
 		{"missing leading slash", "rag/sop/", true},
@@ -29,11 +32,12 @@ func TestValidateDestinationPath(t *testing.T) {
 
 func TestNormalizeDestinationPath(t *testing.T) {
 	cases := map[string]string{
-		"/rag/sop/":   "/rag/sop/",
-		"/rag/sop":    "/rag/sop",
-		"/rag//sop/":  "/rag/sop/",
-		"/rag/./sop/": "/rag/sop/",
-		"/":           "/",
+		"/rag/sop/":                 "/rag/sop/",
+		"/rag/sop":                  "/rag/sop",
+		"/rag//sop/":                "/rag/sop/",
+		"/rag/./sop/":               "/rag/sop/",
+		"/":                         "/",
+		`C:\Whisdom\training\docs\`: "C:/Whisdom/training/docs/",
 	}
 	for in, want := range cases {
 		if got := NormalizeDestinationPath(in); got != want {

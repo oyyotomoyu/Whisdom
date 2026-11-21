@@ -21,6 +21,7 @@ type Config struct {
 	AccessTokenTTL       time.Duration `json:"-"`
 	RefreshTokenTTL      time.Duration `json:"-"`
 	JWTSecret            string        `json:"-"`
+	SourcePath           string        `json:"-"`
 }
 
 // ModelConfig controls the local language model runtime used for inference.
@@ -56,6 +57,7 @@ func Load(path string) (*Config, error) {
 		AccessTokenTTL:  defaultAccessTokenTTL,
 		RefreshTokenTTL: defaultRefreshTokenTTL,
 	}
+	cfg.SourcePath = path
 
 	if data, err := os.ReadFile(path); err == nil {
 		if err := json.Unmarshal(data, cfg); err != nil {
@@ -93,6 +95,23 @@ func Load(path string) (*Config, error) {
 	cfg.JWTSecret = os.Getenv("WHISDOM_JWT_SECRET")
 
 	return cfg, nil
+}
+
+// Save persists the user-editable configuration to the file it was loaded
+// from. Runtime-only secrets and token durations are excluded by JSON tags.
+func (c *Config) Save() error {
+	if c.SourcePath == "" {
+		return nil
+	}
+	data, err := json.MarshalIndent(c, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode config: %w", err)
+	}
+	data = append(data, '\n')
+	if err := os.WriteFile(c.SourcePath, data, 0o644); err != nil {
+		return fmt.Errorf("write config %s: %w", c.SourcePath, err)
+	}
+	return nil
 }
 
 // EnsureJWTSecret returns the configured signing secret, generating a random

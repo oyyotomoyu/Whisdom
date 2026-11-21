@@ -1,6 +1,6 @@
 import { useRef, useState, type DragEvent } from "react";
 import { useTranslation } from "../../../node_modules/react-i18next";
-import { addMaterialSource, uploadMaterial, validateDestinationPath, validateSourceLocation } from "../../requests/materials";
+import { addMaterialSource, uploadMaterial, validateSourceLocation } from "../../requests/materials";
 import type { Material, MaterialSourceType } from "../../requests/materials/types";
 import "./UploadPanel.css";
 
@@ -24,20 +24,11 @@ export function UploadPanel({ onUploaded }: UploadPanelProps) {
   const [sourceType, setSourceType] = useState<MaterialSourceType>("upload");
   const [sourceLocation, setSourceLocation] = useState("");
   const [sourceError, setSourceError] = useState<string | null>(null);
-  const [destinationPath, setDestinationPath] = useState("");
-  const [destinationError, setDestinationError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isSubmittingSource, setIsSubmittingSource] = useState(false);
   const [pending, setPending] = useState<PendingUpload[]>([]);
 
   const validateForm = () => {
-    const pathError = validateDestinationPath(destinationPath);
-    if (pathError) {
-      setDestinationError(t(`upload.destinationError.${pathError}`));
-      return false;
-    }
-    setDestinationError(null);
-
     const nextSourceError = validateSourceLocation(sourceType, sourceLocation);
     if (nextSourceError) {
       setSourceError(t(`upload.sourceError.${nextSourceError}`));
@@ -61,7 +52,6 @@ export function UploadPanel({ onUploaded }: UploadPanelProps) {
       try {
         const material = await uploadMaterial({
           file: upload.file,
-          destinationPath,
           sourceType,
           onProgress: (percent) =>
             setPending((prev) => prev.map((p) => (p.id === upload.id ? { ...p, progress: percent } : p))),
@@ -82,7 +72,6 @@ export function UploadPanel({ onUploaded }: UploadPanelProps) {
       const material = await addMaterialSource({
         sourceType,
         sourceLocation,
-        destinationPath,
       });
       onUploaded(material);
       setSourceLocation("");
@@ -139,22 +128,6 @@ export function UploadPanel({ onUploaded }: UploadPanelProps) {
           {sourceError && <p className="upload-error">{sourceError}</p>}
         </>
       )}
-
-      <label className="upload-field-label" htmlFor="destinationPath">
-        {t("upload.destinationLabel")}
-      </label>
-      <input
-        id="destinationPath"
-        type="text"
-        className="upload-input"
-        placeholder={t("upload.destinationPlaceholder")}
-        value={destinationPath}
-        onChange={(event) => {
-          setDestinationPath(event.target.value);
-          setDestinationError(null);
-        }}
-      />
-      {destinationError && <p className="upload-error">{destinationError}</p>}
 
       {sourceType === "upload" ? (
         <div

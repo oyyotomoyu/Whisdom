@@ -12,14 +12,22 @@ type healthResponse struct {
 
 // handleHealth reports basic liveness. The in-memory store and local disk
 // storage can't meaningfully fail independently of the process itself yet,
-// so they report "ok" whenever the handler runs; model and vector_database
-// report "not_configured" until those backends exist.
+// so they report "ok" whenever the handler runs. Model and RAG dependencies
+// are configured by main before the HTTP server starts.
 func (a *App) handleHealth(w http.ResponseWriter, r *http.Request) {
+	modelStatus := "not_configured"
+	if a.Model != nil {
+		modelStatus = "ok"
+	}
+	vectorStatus := "not_configured"
+	if a.RAG != nil {
+		vectorStatus = "ok"
+	}
 	writeJSON(w, http.StatusOK, healthResponse{
 		Status:         "ok",
 		Database:       "ok",
 		Storage:        "ok",
-		Model:          "not_configured",
-		VectorDatabase: "not_configured",
+		Model:          modelStatus,
+		VectorDatabase: vectorStatus,
 	})
 }

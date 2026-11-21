@@ -48,12 +48,14 @@ const devAccounts: DevAccount[] = [
   },
 ];
 
-export function isDevMode() {
-  if (process.env.NODE_ENV !== "production") {
-    return true;
-  }
+// Mock authentication must be explicitly enabled. The Vite development
+// server normally talks to the real backend through its /api proxy, so
+// enabling fake tokens merely because NODE_ENV is development makes every
+// protected backend request fail with 401.
+const mockAuthEnabled = import.meta.env.VITE_ENABLE_MOCK_AUTH === "true";
 
-  return false;
+export function isDevMode() {
+	return mockAuthEnabled;
 }
 
 export function getDevCredentials() {
@@ -65,7 +67,7 @@ export function getDevCredentials() {
 }
 
 export function getDevLoginResponse(payload: LoginPayload): LoginResponse | null {
-  if (process.env.NODE_ENV !== "production") {
+	if (mockAuthEnabled) {
     const account = devAccounts.find(
       (candidate) => candidate.email === payload.username && candidate.password === payload.password
     );
@@ -82,7 +84,7 @@ export function getDevLoginResponse(payload: LoginPayload): LoginResponse | null
 }
 
 export function getDevCurrentUser(): AuthUser | null {
-  if (process.env.NODE_ENV !== "production") {
+	if (mockAuthEnabled) {
     const stored = localStorage.getItem("whisdom_auth");
     const account = stored ? devAccounts.find((candidate) => stored.includes(candidate.accessToken)) : undefined;
 

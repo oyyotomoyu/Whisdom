@@ -72,6 +72,8 @@ export async function request<TResponse>(
     if (refreshedToken) {
       return request<TResponse>(path, init, { auth, retryOnUnauthorized: false });
     }
+	clearAccessToken();
+	useAuthStore.getState().clearSession();
   }
 
   return parseResponse<TResponse>(response);
@@ -141,3 +143,4 @@ async function readErrorBody(response: Response): Promise<ApiErrorBody | null> {
     return null;
   }
 }
+import { useAuthStore } from "../../store/authStore";

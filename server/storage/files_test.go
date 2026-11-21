@@ -32,7 +32,7 @@ func (failingFile) Close() error                      { return nil }
 func TestMaterialsDir(t *testing.T) {
 	t.Parallel()
 	got := MaterialsDir("/data", "mat_1")
-	if got != filepath.Join("/data", "materials", "mat_1") {
+	if got != filepath.Join("/data", "mat_1") {
 		t.Errorf("MaterialsDir = %q", got)
 	}
 }
@@ -44,7 +44,7 @@ func TestSaveMaterialFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SaveMaterialFile: %v", err)
 	}
-	if dest != filepath.Join(dataDir, "materials", "mat_abc", "Report_2026.txt") {
+	if dest != filepath.Join(dataDir, "mat_abc", "Report_2026.txt") {
 		t.Errorf("dest = %q", dest)
 	}
 	if b, _ := os.ReadFile(dest); string(b) != "hello" {

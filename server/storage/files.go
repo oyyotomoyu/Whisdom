@@ -6,6 +6,7 @@ import (
 	"io"
 	"mime/multipart"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -16,7 +17,10 @@ var unsafeFilenameChars = regexp.MustCompile(`[^a-zA-Z0-9._-]+`)
 // SanitizeFilename strips path separators and unusual characters so a
 // client-supplied filename is safe to use as a single path segment.
 func SanitizeFilename(name string) string {
-	base := filepath.Base(name)
+	// Browser upload filenames use forward slashes regardless of the server
+	// OS. Use path.Base so the same input is sanitized identically on Windows
+	// and POSIX; any backslashes are then replaced by the safety regexp.
+	base := path.Base(name)
 	cleaned := unsafeFilenameChars.ReplaceAllString(base, "_")
 	if cleaned == "" || cleaned == "." || cleaned == ".." {
 		return "upload"
@@ -25,9 +29,9 @@ func SanitizeFilename(name string) string {
 }
 
 // MaterialsDir returns the directory where a given material's original file
-// is stored, under dataDir/materials/<materialID>/.
-func MaterialsDir(dataDir, materialID string) string {
-	return filepath.Join(dataDir, "materials", materialID)
+// is stored, under the administrator-configured library directory.
+func MaterialsDir(libraryPath, materialID string) string {
+	return filepath.Join(libraryPath, materialID)
 }
 
 // validateMaterialID rejects IDs that aren't a single, real path segment.
@@ -43,14 +47,14 @@ func validateMaterialID(materialID string) error {
 
 // SaveMaterialFile persists an uploaded file under dataDir/materials/<id>/
 // and returns the absolute path it was written to.
-func SaveMaterialFile(dataDir, materialID, filename string, src multipart.File) (string, error) {
+func SaveMaterialFile(libraryPath, materialID, filename string, src multipart.File) (string, error) {
 	if err := validateMaterialID(materialID); err != nil {
 		return "", err
 	}
 	if src == nil {
 		return "", errors.New("material file source is required")
 	}
-	dir := MaterialsDir(dataDir, materialID)
+	dir := MaterialsDir(libraryPath, materialID)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", fmt.Errorf("create material directory: %w", err)
 	}
@@ -71,9 +75,9 @@ func SaveMaterialFile(dataDir, materialID, filename string, src multipart.File) 
 
 // DeleteMaterialDir removes the on-disk directory for a material, including
 // its original file.
-func DeleteMaterialDir(dataDir, materialID string) error {
+func DeleteMaterialDir(libraryPath, materialID string) error {
 	if err := validateMaterialID(materialID); err != nil {
 		return err
 	}
-	return os.RemoveAll(MaterialsDir(dataDir, materialID))
+	return os.RemoveAll(MaterialsDir(libraryPath, materialID))
 }

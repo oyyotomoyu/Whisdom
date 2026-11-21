@@ -83,12 +83,7 @@ func (a *App) handleUploadMaterial(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	destinationPath := r.FormValue("destination_path")
-	if err := storage.ValidateDestinationPath(destinationPath); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	destinationPath = storage.NormalizeDestinationPath(destinationPath)
+	destinationPath := a.Store.TrainingMaterialPath()
 
 	file, header, err := r.FormFile("file")
 	if err != nil {
@@ -100,7 +95,7 @@ func (a *App) handleUploadMaterial(w http.ResponseWriter, r *http.Request) {
 	user, _ := currentUser(r.Context())
 	id := system.NewID("mat")
 
-	storagePath, err := storage.SaveMaterialFile(a.Config.DataDir, id, header.Filename, file)
+	storagePath, err := storage.SaveMaterialFile(destinationPath, id, header.Filename, file)
 	if err != nil {
 		logger.Log("error", "failed to store material file: "+err.Error())
 		writeError(w, http.StatusInternalServerError, "failed to store file")
@@ -136,7 +131,7 @@ func (a *App) handleUploadMaterial(w http.ResponseWriter, r *http.Request) {
 type createMaterialSourceRequest struct {
 	SourceType      string `json:"source_type"`
 	SourceLocation  string `json:"source_location"`
-	DestinationPath string `json:"destination_path"`
+	DestinationPath string `json:"destination_path,omitempty"` // accepted but ignored
 }
 
 func (a *App) handleCreateMaterialSource(w http.ResponseWriter, r *http.Request) {
@@ -146,12 +141,7 @@ func (a *App) handleCreateMaterialSource(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	destinationPath := req.DestinationPath
-	if err := storage.ValidateDestinationPath(destinationPath); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	destinationPath = storage.NormalizeDestinationPath(destinationPath)
+	destinationPath := a.Store.TrainingMaterialPath()
 
 	sourceType := strings.TrimSpace(req.SourceType)
 	sourceLocation := strings.TrimSpace(req.SourceLocation)
@@ -193,8 +183,8 @@ func validateMaterialSource(sourceType, sourceLocation string) error {
 
 	switch system.MaterialSourceType(sourceType) {
 	case system.MaterialSourceLocalPath:
-		if !strings.HasPrefix(sourceLocation, "/") {
-			return errors.New("local source path must start with /")
+		if !storage.IsAbsolutePath(sourceLocation) {
+			return errors.New("local source path must be absolute")
 		}
 	case system.MaterialSourceWikiURL, system.MaterialSourceGitURL, system.MaterialSourceURL:
 		parsed, err := url.ParseRequestURI(sourceLocation)
@@ -270,7 +260,7 @@ func (a *App) handleDeleteMaterial(w http.ResponseWriter, r *http.Request) {
 		writeSystemError(w, err)
 		return
 	}
-	if err := storage.DeleteMaterialDir(a.Config.DataDir, m.ID); err != nil {
+	if err := storage.DeleteMaterialDir(m.DestinationPath, m.ID); err != nil {
 		logger.Log("warning", "failed to delete material file for "+m.ID+": "+err.Error())
 	}
 

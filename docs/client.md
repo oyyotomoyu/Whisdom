@@ -195,6 +195,7 @@ Destination path examples:
 /training/product-manuals/
 /rag/sop/
 /rag/internal-docs/
+C:\Whisdom\training\product-manuals\
 ```
 
 Source location examples:
@@ -210,7 +211,8 @@ The client should validate destination paths and source locations before saving.
 Destination path validation rules:
 
 * Path is required.
-* Path must start with `/`.
+* Path must be absolute: start with `/` on POSIX systems, a drive prefix such
+  as `C:\` on Windows, or a UNC prefix such as `\\server\share`.
 * Path cannot contain `..`.
 * Path should use clear domain names.
 

@@ -1,11 +1,11 @@
 {
-  "addr": ":8080",
+  "addr": ":8081",
   "log_dir": "log",
   "data_dir": "data",
-  "training_material_path": "/training/company-default/",
+  "training_material_path": "C:\\Users\\owner\\Documents\\code\\Whisdom\\library",
   "model": {
-    "provider": "ollama",
-    "name": "gemma4",
+    "provider": "stub",
+    "name": "stub",
     "runtime_url": "http://127.0.0.1:11434",
     "temperature": 0.2
   }

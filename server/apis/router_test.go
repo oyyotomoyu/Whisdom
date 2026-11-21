@@ -36,7 +36,8 @@ func newTestApp(t *testing.T) (*App, http.Handler) {
 		logSvc.Close()
 	})
 
-	store := system.NewStore("/training/default/")
+	libraryPath := t.TempDir()
+	store := system.NewStore(libraryPath)
 	store.SeedDefaultRoles()
 
 	embedder := ai.NewHashEmbedder()
@@ -57,11 +58,12 @@ func newTestApp(t *testing.T) (*App, http.Handler) {
 		Store: store,
 		Logs:  logSvc,
 		Config: &config.Config{
-			JWTSecret:       "test-secret",
-			AccessTokenTTL:  time.Minute,
-			RefreshTokenTTL: time.Hour,
-			DataDir:         t.TempDir(),
-			Model:           modelCfg,
+			JWTSecret:            "test-secret",
+			AccessTokenTTL:       time.Minute,
+			RefreshTokenTTL:      time.Hour,
+			DataDir:              t.TempDir(),
+			TrainingMaterialPath: libraryPath,
+			Model:                modelCfg,
 		},
 		Model:  switchableModel,
 		Models: NewModelManager(modelCfg, switchableModel),
@@ -178,9 +180,8 @@ func TestAdministratorCanAddMaterialSource(t *testing.T) {
 	token := loginAndGetToken(t, handler, "admin@example.com", "correct-password")
 
 	rec := doJSON(t, handler, http.MethodPost, "/api/v1/materials", token, createMaterialSourceRequest{
-		SourceType:      string(system.MaterialSourceWikiURL),
-		SourceLocation:  "https://wiki.company.local/hr/policy",
-		DestinationPath: "/rag/internal-docs/",
+		SourceType:     string(system.MaterialSourceWikiURL),
+		SourceLocation: "https://wiki.company.local/hr/policy",
 	})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("POST /materials source = %d, want 201: %s", rec.Code, rec.Body.String())
@@ -196,7 +197,7 @@ func TestAdministratorCanAddMaterialSource(t *testing.T) {
 	if material.SourceLocation != "https://wiki.company.local/hr/policy" {
 		t.Fatalf("sourceLocation = %q", material.SourceLocation)
 	}
-	if material.DestinationPath != "/rag/internal-docs/" {
+	if material.DestinationPath != app.Store.TrainingMaterialPath() {
 		t.Fatalf("destinationPath = %q", material.DestinationPath)
 	}
 }

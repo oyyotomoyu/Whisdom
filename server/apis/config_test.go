@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/whisdom/server/storage"
 	"github.com/whisdom/server/system"
 )
 
@@ -14,21 +15,23 @@ func TestGetConfig(t *testing.T) {
 	s := newSession(t, app, handler, system.RoleAdministrator)
 	rec := doJSON(t, handler, http.MethodGet, "/api/v1/config", s.token, nil)
 	expectStatus(t, rec, http.StatusOK, "get config")
-	if got := decodeBody[configResponse](t, rec); got.TrainingMaterialPath != "/training/default/" {
+	if got := decodeBody[configResponse](t, rec); got.TrainingMaterialPath != app.Store.TrainingMaterialPath() {
 		t.Errorf("config = %+v", got)
 	}
 }
 
-func TestUpdateConfigByPathEditor(t *testing.T) {
+func TestUpdateConfigByAdministrator(t *testing.T) {
 	t.Parallel()
 	app, handler := newTestApp(t)
-	// Managers hold materials.path.edit but not config.manage.
-	s := newSession(t, app, handler, system.RoleManager)
-	rec := doJSON(t, handler, http.MethodPatch, "/api/v1/config", s.token, updateConfigRequest{TrainingMaterialPath: "/training//faq/"})
-	expectStatus(t, rec, http.StatusOK, "manager updates path")
-	if got := decodeBody[configResponse](t, rec); got.TrainingMaterialPath != "/training/faq/" {
-		t.Errorf("normalized path = %q", got.TrainingMaterialPath)
+	s := newSession(t, app, handler, system.RoleAdministrator)
+	want := storage.NormalizeDestinationPath(t.TempDir())
+	rec := doJSON(t, handler, http.MethodPatch, "/api/v1/config", s.token, updateConfigRequest{TrainingMaterialPath: want})
+	expectStatus(t, rec, http.StatusOK, "administrator updates path")
+	if got := decodeBody[configResponse](t, rec); got.TrainingMaterialPath != want {
+		t.Errorf("path = %q, want %q", got.TrainingMaterialPath, want)
 	}
+	manager := newSession(t, app, handler, system.RoleManager)
+	expectStatus(t, doJSON(t, handler, http.MethodPatch, "/api/v1/config", manager.token, updateConfigRequest{TrainingMaterialPath: t.TempDir()}), http.StatusForbidden, "manager cannot update path")
 }
 
 func TestUpdateConfigRejectsInvalidInput(t *testing.T) {
@@ -53,7 +56,8 @@ func TestUpdateConfigRejectsInvalidInput(t *testing.T) {
 			t.Errorf("%s: status %d, want %d", tc.name, rec.Code, tc.want)
 		}
 	}
-	if got := app.Store.TrainingMaterialPath(); got != "/training/default/" {
+	initial := app.Config.TrainingMaterialPath
+	if got := app.Store.TrainingMaterialPath(); got != initial {
 		t.Errorf("rejected updates changed path to %q", got)
 	}
 

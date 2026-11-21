@@ -23,6 +23,11 @@ export default {
   },
   system: {
     modelLabel: "Active model",
+    libraryPathLabel: "Material library path",
+    libraryPathHelp: "All uploaded material files are stored here. Only administrators can change this path.",
+    save: "Save path",
+    saving: "Saving...",
+    saved: "Saved",
     empty: "No system settings available.",
   },
 };

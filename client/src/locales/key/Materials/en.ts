@@ -13,13 +13,14 @@ export default {
       url: "URL",
     },
     sourcePlaceholder: {
-      local_path: "/mnt/company/docs/policy/",
+      local_path: "C:\\Company\\docs\\policy\\ or /mnt/company/docs/policy/",
       wiki_url: "https://wiki.company.local/hr/policy",
       git_url: "https://gitlab.company.local/docs/handbook",
       url: "https://docs.company.local/resource",
     },
     sourceError: {
       required: "Source location is required.",
+      absolutePath: "Local path must be absolute (for example C:\\Company\\docs or /mnt/company/docs).",
       parentTraversal: "Source location cannot contain \"..\".",
       url: "Source location must be a valid URL.",
       scheme: "Source URL must use http or https.",
@@ -30,7 +31,7 @@ export default {
     destinationPlaceholder: "/rag/internal-docs/",
     destinationError: {
       required: "Path is required.",
-      leadingSlash: "Path must start with /.",
+      leadingSlash: "Path must be absolute (for example /training/docs/ or C:\\Whisdom\\training\\docs).",
       parentTraversal: "Path cannot contain \"..\".",
     },
     submit: "Upload",

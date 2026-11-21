@@ -40,7 +40,6 @@ func NewRouter(a *App) http.Handler {
 	mux.Handle("GET /api/v1/materials/{id}", a.protected(a.handleGetMaterial, system.PermMaterialsRead))
 	mux.Handle("GET /api/v1/materials/{id}/status", a.protected(a.handleMaterialStatus, system.PermMaterialsRead))
 	mux.Handle("POST /api/v1/materials", a.protected(a.handleUploadMaterial, system.PermMaterialsUpload))
-	mux.Handle("PATCH /api/v1/materials/{id}", a.protected(a.handleUpdateMaterial, system.PermMaterialsPathEdit))
 	mux.Handle("DELETE /api/v1/materials/{id}", a.protected(a.handleDeleteMaterial, system.PermMaterialsDelete))
 	// Both spellings are wired to the same handler: docs/server.md documents
 	// "/reprocess" while the README example (and the React client) use
@@ -59,7 +58,7 @@ func NewRouter(a *App) http.Handler {
 	// PATCH /api/v1/config accepts config.manage OR materials.path.edit; that
 	// OR can't be expressed by protected()'s AND-only permission list, so the
 	// handler itself checks hasAnyPermission after plain authentication.
-	mux.Handle("PATCH /api/v1/config", a.protected(a.handleUpdateConfig))
+	mux.Handle("PATCH /api/v1/config", a.protected(a.handleUpdateConfig, system.PermConfigManage))
 
 	mux.Handle("GET /api/v1/logs", a.protected(a.handleListLogs, system.PermLogsRead))
 

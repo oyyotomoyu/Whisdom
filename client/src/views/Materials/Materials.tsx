@@ -4,7 +4,6 @@ import {
   deleteMaterial,
   listMaterials,
   reprocessMaterial,
-  updateMaterialDestination,
 } from "../../requests/materials";
 import type { Material } from "../../requests/materials/types";
 import { UploadPanel } from "./UploadPanel";
@@ -37,11 +36,6 @@ export function Materials() {
     await reprocessMaterial(id);
   };
 
-  const handleUpdateDestination = async (id: string, destinationPath: string) => {
-    const updated = await updateMaterialDestination(id, destinationPath);
-    setMaterials((prev) => prev.map((m) => (m.id === id ? updated : m)));
-  };
-
   return (
     <div className="materials-view">
       <header className="materials-header">
@@ -58,7 +52,6 @@ export function Materials() {
           materials={materials}
           onDelete={handleDelete}
           onReprocess={handleReprocess}
-          onUpdateDestination={handleUpdateDestination}
         />
       )}
     </div>
