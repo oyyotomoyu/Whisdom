@@ -13,4 +13,6 @@ export interface CreateUserPayload {
   password: string;
 }
 
-export type UpdateUserPayload = Partial<Pick<CreateUserPayload, "name" | "email" | "role">> & { active?: boolean };
+export type UpdateUserPayload = Partial<Pick<CreateUserPayload, "name" | "email" | "role" | "password">> & {
+  active?: boolean;
+};

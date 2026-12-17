@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -38,10 +39,39 @@ const (
 	defaultRefreshTokenTTL = 7 * 24 * time.Hour
 )
 
+// loadDotEnv reads KEY=VALUE lines from a local .env file, if present, into
+// the process environment. It never overrides a variable already set in the
+// real environment, so this is purely a convenience for local development
+// (e.g. pinning WHISDOM_ADMIN_PASSWORD/WHISDOM_JWT_SECRET across restarts)
+// and has no effect in deployments that set env vars directly.
+func loadDotEnv(path string) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		key = strings.TrimSpace(key)
+		value = strings.Trim(strings.TrimSpace(value), `"'`)
+		if _, exists := os.LookupEnv(key); !exists {
+			os.Setenv(key, value)
+		}
+	}
+}
+
 // Load reads the JSON config at path, then applies environment overrides.
 // Missing files fall back to built-in defaults so the server can start
 // without any configuration present.
 func Load(path string) (*Config, error) {
+	loadDotEnv(".env")
+
 	cfg := &Config{
 		Addr:                 ":8080",
 		LogDir:               "log",

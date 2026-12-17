@@ -211,6 +211,8 @@ The `server/Makefile` should wrap Go commands.
 Example commands:
 
 ```text
+make install      # go mod download, then ensure-ollama
+make ensure-ollama # check for a local Ollama runtime and pull the configured models
 make run
 make build
 make test
@@ -219,6 +221,10 @@ make clean
 ```
 
 The server build should produce a deployable binary.
+
+### Ollama prerequisite
+
+Real AI chat requires a local [Ollama](https://ollama.com) runtime; without it the server falls back to a stub model that never calls a real LLM. `make install` (which `make install` at the repo root also triggers) checks for `ollama` on PATH, prints OS-specific install instructions if it's missing, and otherwise pulls the chat and embedding models configured in `config/default.json` (`model.name` and `model.embedding_model`). Re-run `make -C server ensure-ollama` after installing Ollama to pull the models.
 
 ## Production Build
 

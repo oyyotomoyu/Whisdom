@@ -66,6 +66,98 @@
   text-decoration: underline;
 }
 
+.users-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-3);
+}
+
+.users-add-button {
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: white;
+  cursor: pointer;
+  font-weight: 600;
+  padding: var(--space-2) var(--space-4);
+}
+
+.users-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.users-create-form input,
+.users-create-form select {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.9rem;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.users-form-error {
+  color: var(--color-danger);
+  font-size: 0.82rem;
+  margin: 0;
+}
+
+.users-form-actions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.users-form-actions button[type="submit"] {
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: white;
+  cursor: pointer;
+  font-weight: 600;
+  padding: var(--space-2) var(--space-4);
+}
+
+.users-form-actions button[type="submit"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.users-edit-row td {
+  background: var(--color-bg-subtle);
+}
+
+.users-edit-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.users-edit-form input,
+.users-edit-form select {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.9rem;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.users-edit-form .users-form-error {
+  flex-basis: 100%;
+}
+
+.users-edit-form .users-form-actions {
+  flex-basis: 100%;
+}
+
 .roles-list {
   list-style: none;
   margin: 0;

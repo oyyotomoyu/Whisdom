@@ -7,6 +7,18 @@ export default {
   },
   users: {
     add: "Add user",
+    form: {
+      namePlaceholder: "Name",
+      emailPlaceholder: "Email",
+      passwordPlaceholder: "Password (min. 8 characters)",
+      submit: "Create user",
+      submitting: "Creating...",
+      cancel: "Cancel",
+      error: "Something went wrong. Please try again.",
+      edit: "Edit",
+      save: "Save",
+      newPasswordPlaceholder: "New password (leave blank to keep current)",
+    },
     table: {
       name: "Name",
       email: "Email",

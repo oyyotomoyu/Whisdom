@@ -1,9 +1,13 @@
 package ai
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -11,6 +15,67 @@ import (
 
 	"github.com/whisdom/server/system"
 )
+
+// buildMinimalPDF returns a tiny, hand-assembled single-page PDF whose
+// content stream draws text, with a correct xref table so real PDF readers
+// (not just this app's) can parse it.
+func buildMinimalPDF(t *testing.T, text string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	var offsets []int
+
+	buf.WriteString("%PDF-1.4\n")
+	writeObj := func(n int, body string) {
+		offsets = append(offsets, buf.Len())
+		fmt.Fprintf(&buf, "%d 0 obj\n%s\nendobj\n", n, body)
+	}
+
+	writeObj(1, "<< /Type /Catalog /Pages 2 0 R >>")
+	writeObj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+	writeObj(3, "<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> "+
+		"/MediaBox [0 0 300 300] /Contents 5 0 R >>")
+	writeObj(4, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+
+	content := fmt.Sprintf("BT /F1 12 Tf 10 100 Td (%s) Tj ET", text)
+	writeObj(5, fmt.Sprintf("<< /Length %d >>\nstream\n%s\nendstream", len(content), content))
+
+	xrefOffset := buf.Len()
+	fmt.Fprintf(&buf, "xref\n0 %d\n", len(offsets)+1)
+	buf.WriteString("0000000000 65535 f \n")
+	for _, off := range offsets {
+		fmt.Fprintf(&buf, "%010d 00000 n \n", off)
+	}
+	fmt.Fprintf(&buf, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF", len(offsets)+1, xrefOffset)
+
+	return buf.Bytes()
+}
+
+// buildMinimalDOCX returns a DOCX (a zip archive) containing just enough of
+// word/document.xml for text extraction: one paragraph per given string.
+func buildMinimalDOCX(t *testing.T, paragraphs ...string) []byte {
+	t.Helper()
+	var body strings.Builder
+	body.WriteString(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+		`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>`)
+	for _, p := range paragraphs {
+		body.WriteString("<w:p><w:r><w:t>" + p + "</w:t></w:r></w:p>")
+	}
+	body.WriteString("</w:body></w:document>")
+
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	w, err := zw.Create("word/document.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write([]byte(body.String())); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
 
 func writeFile(t *testing.T, name string, data []byte) string {
 	t.Helper()
@@ -140,6 +205,77 @@ func TestChunkText(t *testing.T) {
 	a, b := []rune(chunks[0]), []rune(chunks[1])
 	if string(a[len(a)-chunkRuneOverlap:]) != string(b[:chunkRuneOverlap]) {
 		t.Error("chunks don't overlap as configured")
+	}
+}
+
+func TestExtractPDFText(t *testing.T) {
+	t.Parallel()
+	pdfBytes := buildMinimalPDF(t, "Refund policy test")
+	m := &system.Material{Filename: "policy.pdf", StoragePath: writeFile(t, "policy.pdf", pdfBytes)}
+
+	got := extractText(m)
+	if !strings.Contains(got, "Refund policy test") {
+		t.Errorf("extractText(pdf) = %q, want it to contain %q", got, "Refund policy test")
+	}
+}
+
+func TestExtractPDFTextFallsBackOnCorruptFile(t *testing.T) {
+	t.Parallel()
+	m := &system.Material{Filename: "broken.pdf", StoragePath: writeFile(t, "broken.pdf", []byte("not a pdf"))}
+	if got := extractText(m); got != "broken.pdf" {
+		t.Errorf("extractText(corrupt pdf) = %q, want fallback to filename", got)
+	}
+}
+
+func TestExtractDOCXText(t *testing.T) {
+	t.Parallel()
+	docxBytes := buildMinimalDOCX(t, "First paragraph.", "Second paragraph.")
+	m := &system.Material{Filename: "notes.docx", StoragePath: writeFile(t, "notes.docx", docxBytes)}
+
+	got := extractText(m)
+	if !strings.Contains(got, "First paragraph.") || !strings.Contains(got, "Second paragraph.") {
+		t.Errorf("extractText(docx) = %q, want both paragraphs", got)
+	}
+}
+
+func TestExtractDOCXTextFallsBackOnCorruptFile(t *testing.T) {
+	t.Parallel()
+	m := &system.Material{Filename: "broken.docx", StoragePath: writeFile(t, "broken.docx", []byte("not a zip"))}
+	if got := extractText(m); got != "broken.docx" {
+		t.Errorf("extractText(corrupt docx) = %q, want fallback to filename", got)
+	}
+}
+
+func TestProcessIndexesPDFContent(t *testing.T) {
+	t.Parallel()
+	p := NewMaterialProcessor(NewHashEmbedder())
+	pdfBytes := buildMinimalPDF(t, "Hello PDF text")
+	m := &system.Material{ID: "mat_pdf", Filename: "doc.pdf", StoragePath: writeFile(t, "doc.pdf", pdfBytes)}
+
+	chunks, err := p.Process(context.Background(), m)
+	if err != nil {
+		t.Fatalf("Process: %v", err)
+	}
+	if len(chunks) != 1 || !strings.Contains(chunks[0].Text, "Hello PDF text") {
+		t.Errorf("chunks = %+v, want text containing %q", chunks, "Hello PDF text")
+	}
+}
+
+func TestExtractImageTextOCR(t *testing.T) {
+	if _, err := exec.LookPath("tesseract"); err != nil {
+		t.Skip("tesseract not installed; skipping OCR test")
+	}
+	t.Parallel()
+
+	data, err := os.ReadFile(filepath.Join("testdata", "ocr_sample.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &system.Material{Filename: "sample.png", StoragePath: writeFile(t, "sample.png", data)}
+
+	got := extractText(m)
+	if !strings.Contains(got, "Hello OCR Test") {
+		t.Errorf("extractText(ocr image) = %q, want it to contain %q", got, "Hello OCR Test")
 	}
 }
 

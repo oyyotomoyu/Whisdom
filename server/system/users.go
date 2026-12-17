@@ -99,11 +99,23 @@ func (s *Store) UpdateUser(id string, patch UserPatch) (*User, error) {
 		return nil, ErrNotFound
 	}
 
+	var newRole *Role
 	if patch.RoleID != nil {
-		if _, ok := s.roles[*patch.RoleID]; !ok {
+		r, ok := s.roles[*patch.RoleID]
+		if !ok {
 			return nil, fmt.Errorf("%w: role", ErrNotFound)
 		}
+		newRole = r
 	}
+
+	currentRole, hasCurrentRole := s.roles[user.RoleID]
+	isCurrentlyAdmin := hasCurrentRole && currentRole.Name == RoleAdministrator
+	demotingFromAdmin := isCurrentlyAdmin && newRole != nil && newRole.Name != RoleAdministrator
+	disablingAdmin := isCurrentlyAdmin && patch.Active != nil && !*patch.Active
+	if (demotingFromAdmin || disablingAdmin) && s.countAdministrators() <= 1 {
+		return nil, fmt.Errorf("%w: cannot remove the last administrator", ErrConflict)
+	}
+
 	oldKey, newKey := emailKey(user.Email), ""
 	if patch.Email != nil {
 		newKey = emailKey(*patch.Email)
@@ -136,7 +148,8 @@ func (s *Store) UpdateUser(id string, patch UserPatch) (*User, error) {
 	return user, nil
 }
 
-// DeleteUser removes an account.
+// DeleteUser removes an account. The last remaining administrator cannot be
+// deleted, so the system can never end up with no one able to manage users.
 func (s *Store) DeleteUser(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -145,9 +158,26 @@ func (s *Store) DeleteUser(id string) error {
 	if !ok {
 		return ErrNotFound
 	}
+
+	if role, ok := s.roles[user.RoleID]; ok && role.Name == RoleAdministrator && s.countAdministrators() <= 1 {
+		return fmt.Errorf("%w: cannot delete the last administrator", ErrConflict)
+	}
+
 	delete(s.users, id)
 	delete(s.usersByEmail, emailKey(user.Email))
 	return nil
+}
+
+// countAdministrators returns how many accounts currently hold the
+// administrator role. Callers must hold s.mu.
+func (s *Store) countAdministrators() int {
+	count := 0
+	for _, u := range s.users {
+		if r, ok := s.roles[u.RoleID]; ok && r.Name == RoleAdministrator {
+			count++
+		}
+	}
+	return count
 }
 
 // ResolveAuthUser expands a User into the public shape carrying its role

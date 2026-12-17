@@ -7,6 +7,18 @@ export default {
   },
   users: {
     add: "新增使用者",
+    form: {
+      namePlaceholder: "姓名",
+      emailPlaceholder: "電子郵件",
+      passwordPlaceholder: "密碼（至少 8 個字元）",
+      submit: "建立使用者",
+      submitting: "建立中...",
+      cancel: "取消",
+      error: "發生錯誤，請再試一次。",
+      edit: "編輯",
+      save: "儲存",
+      newPasswordPlaceholder: "新密碼（留空則不變更）",
+    },
     table: {
       name: "姓名",
       email: "電子郵件",

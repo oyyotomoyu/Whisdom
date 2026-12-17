@@ -2,10 +2,11 @@
   "addr": ":8081",
   "log_dir": "log",
   "data_dir": "data",
-  "training_material_path": "C:\\Users\\owner\\Documents\\code\\Whisdom\\library",
+  "training_material_path": "C:/Users/owner/Documents/code/Whisdom/library",
   "model": {
-    "provider": "stub",
-    "name": "stub",
+    "provider": "ollama",
+    "name": "gemma3:1b",
+    "embedding_model": "nomic-embed-text",
     "runtime_url": "http://127.0.0.1:11434",
     "temperature": 0.2
   }

@@ -66,9 +66,6 @@ func (m *OllamaModel) Generate(ctx context.Context, req GenerateRequest) (Genera
 	if err := ctx.Err(); err != nil {
 		return GenerateResponse{}, fmt.Errorf("model request canceled: %w", err)
 	}
-	if len(req.Context) == 0 {
-		return GenerateResponse{Answer: libraryOnlyRefusal}, nil
-	}
 
 	body, err := json.Marshal(ollamaChatRequest{
 		Model:    m.model,
@@ -186,9 +183,14 @@ func (m *OllamaModel) messages(req GenerateRequest) []ollamaMessage {
 
 func libraryOnlySystemPrompt(chunks []ContextChunk) string {
 	var b strings.Builder
-	b.WriteString("You are Whisdom's local language model. Answer only using the library context below. ")
-	b.WriteString("Do not use general knowledge. If the library context does not contain enough relevant information, answer exactly: ")
+	b.WriteString("You are Whisdom's local language model. You may greet the user and make small talk normally. ")
+	b.WriteString("For any factual or substantive question, answer only using the library context below; do not use general knowledge for those. ")
+	b.WriteString("If a factual question's answer is not in the library context, answer exactly: ")
 	b.WriteString(libraryOnlyRefusal)
+	if len(chunks) == 0 {
+		b.WriteString("\n\nLibrary context: (none retrieved for this message)\n")
+		return b.String()
+	}
 	b.WriteString("\n\nLibrary context:\n")
 	for i, chunk := range chunks {
 		b.WriteString(fmt.Sprintf("[%d] %s\n", i+1, chunk.Name))

@@ -44,6 +44,7 @@ func TestVectorRAGRetrievesRelevantChunks(t *testing.T) {
 		"vacation.md": "Employees accrue vacation days monthly.",
 	})
 	rag := NewVectorRAG(s, NewHashEmbedder())
+	rag.MinScore = 0.05 // HashEmbedder's word-overlap scores sit on a different scale than real embeddings.
 
 	got, err := rag.Retrieve(context.Background(), "  how long do refunds take  ")
 	if err != nil {

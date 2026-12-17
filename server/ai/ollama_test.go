@@ -46,13 +46,30 @@ func TestOllamaGenerateSuccess(t *testing.T) {
 	}
 }
 
-func TestOllamaGenerateWithoutContextNeverCallsModel(t *testing.T) {
+// TestOllamaGenerateWithoutContextStillCallsModel ensures small talk (e.g.
+// "hi") still reaches the model and gets a real reply even when RAG found no
+// matching library chunks; only substantive questions without grounding are
+// expected to be refused, and that's a model-prompting concern, not a gate
+// here (see libraryOnlySystemPrompt).
+func TestOllamaGenerateWithoutContextStillCallsModel(t *testing.T) {
 	t.Parallel()
-	srv := stubServer(t, failIfCalled(t))
+	var sent map[string]any
+	srv := stubServer(t, func(w http.ResponseWriter, r *http.Request, body map[string]any) {
+		sent = body
+		w.Write([]byte(`{"message":{"role":"assistant","content":"Hello!"}}`))
+	})
 	m := NewOllamaModel(config.ModelConfig{RuntimeURL: srv.URL})
-	resp, err := m.Generate(context.Background(), GenerateRequest{Message: "general knowledge question"})
-	if err != nil || resp.Answer != libraryOnlyRefusal {
-		t.Errorf("Generate = %q, %v; want the library-only refusal", resp.Answer, err)
+	resp, err := m.Generate(context.Background(), GenerateRequest{Message: "hi"})
+	if err != nil || resp.Answer != "Hello!" {
+		t.Errorf("Generate = %q, %v; want the model's reply", resp.Answer, err)
+	}
+	msgs, _ := sent["messages"].([]any)
+	if len(msgs) != 2 {
+		t.Fatalf("sent %d messages, want system + user", len(msgs))
+	}
+	system, _ := msgs[0].(map[string]any)
+	if !strings.Contains(system["content"].(string), "none retrieved") {
+		t.Errorf("system prompt = %v; want it to note no context was retrieved", system["content"])
 	}
 }
 

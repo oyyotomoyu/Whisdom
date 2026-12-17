@@ -21,7 +21,7 @@ type RAGService interface {
 // sending unrelated material to the model").
 const (
 	ragMaxResults = 4
-	ragMinScore   = 0.05
+	ragMinScore   = 0.5
 )
 
 // VectorRAG retrieves the chunks whose embeddings are most similar to the
@@ -31,12 +31,24 @@ const (
 type VectorRAG struct {
 	store    *system.Store
 	embedder Embedder
+	// MinScore overrides ragMinScore when set (> 0). Real embedders and
+	// test doubles (e.g. the word-overlap HashEmbedder) produce similarity
+	// scores on different scales, so tests may need a different cutoff
+	// than production.
+	MinScore float64
 }
 
 // NewVectorRAG returns a RAGService backed by store's embedded material
 // chunks.
 func NewVectorRAG(store *system.Store, embedder Embedder) *VectorRAG {
 	return &VectorRAG{store: store, embedder: embedder}
+}
+
+func (r *VectorRAG) minScore() float64 {
+	if r.MinScore > 0 {
+		return r.MinScore
+	}
+	return ragMinScore
 }
 
 type scoredChunk struct {
@@ -72,7 +84,7 @@ func (r *VectorRAG) Retrieve(ctx context.Context, query string) ([]ContextChunk,
 		}
 		for _, chunk := range r.store.MaterialChunks(m.ID) {
 			score := cosineSimilarity(queryVector, chunk.Embedding)
-			if score < ragMinScore {
+			if score < r.minScore() {
 				continue
 			}
 			candidates = append(candidates, scoredChunk{chunk: chunk, materialName: m.Filename, score: score})

@@ -109,10 +109,11 @@ func (a *App) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 }
 
 type updateUserRequest struct {
-	Name   *string `json:"name"`
-	Email  *string `json:"email"`
-	Role   *string `json:"role"`
-	Active *bool   `json:"active"`
+	Name     *string `json:"name"`
+	Email    *string `json:"email"`
+	Role     *string `json:"role"`
+	Active   *bool   `json:"active"`
+	Password *string `json:"password"`
 }
 
 // handleUpdateUser implements PATCH /api/v1/users/{id}.
@@ -131,6 +132,23 @@ func (a *App) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		patch.RoleID = &role.ID
+	}
+	if req.Password != nil {
+		if len(*req.Password) < 8 {
+			writeError(w, http.StatusBadRequest, "password must be at least 8 characters")
+			return
+		}
+		if len(*req.Password) > maxPasswordBytes {
+			writeError(w, http.StatusBadRequest, "password must be at most 72 bytes")
+			return
+		}
+		hash, err := system.HashPassword(*req.Password)
+		if err != nil {
+			logs.FromContext(r.Context()).Log("error", "failed to hash password for user "+r.PathValue("id")+": "+err.Error())
+			writeError(w, http.StatusInternalServerError, "failed to update user")
+			return
+		}
+		patch.PasswordHash = &hash
 	}
 
 	user, err := a.Store.UpdateUser(r.PathValue("id"), patch)
