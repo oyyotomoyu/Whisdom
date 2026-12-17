@@ -15,6 +15,9 @@ dev:
 
 build:
 	$(MAKE) -C client build
+	rm -rf server/webui/dist
+	mkdir -p server/webui/dist
+	cp -r client/dist/. server/webui/dist/
 	$(MAKE) -C server build
 
 test:

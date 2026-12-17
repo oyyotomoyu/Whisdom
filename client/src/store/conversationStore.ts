@@ -123,17 +123,37 @@ export const useConversationStore = create<ConversationState>((set, get) => ({
 
       const result = await sendMessageRequest(conversationId, trimmed);
 
-      set((state) => ({
-        isSending: false,
-        messagesByConversation: {
-          ...state.messagesByConversation,
-          [idForState]: (state.messagesByConversation[idForState] ?? []).map((m) =>
-            m.id === pendingAssistant.id
-              ? { ...m, id: result.messageId, content: result.answer, sources: result.sources, status: "complete" }
-              : m
-          ),
-        },
-      }));
+      const hasPlaceholder = (get().messagesByConversation[idForState] ?? []).some(
+        (m) => m.id === pendingAssistant.id
+      );
+
+      if (hasPlaceholder) {
+        set((state) => ({
+          isSending: false,
+          messagesByConversation: {
+            ...state.messagesByConversation,
+            [idForState]: (state.messagesByConversation[idForState] ?? []).map((m) =>
+              m.id === pendingAssistant.id
+                ? { ...m, id: result.messageId, content: result.answer, sources: result.sources, status: "complete" }
+                : m
+            ),
+          },
+        }));
+      } else {
+        // The optimistic placeholder was replaced in the meantime (e.g. the
+        // user navigated into this conversation while the request was still
+        // in flight, triggering a selectConversation fetch). Re-fetch so the
+        // real answer still appears instead of silently vanishing.
+        try {
+          const conversation = await getConversation(idForState);
+          set((state) => ({
+            isSending: false,
+            messagesByConversation: { ...state.messagesByConversation, [idForState]: conversation.messages },
+          }));
+        } catch {
+          set({ isSending: false });
+        }
+      }
     } catch (error) {
       const message = error instanceof ApiError ? error.message : "conversation.message.error";
       set((state) => {

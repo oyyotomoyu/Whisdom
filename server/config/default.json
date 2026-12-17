@@ -2,7 +2,7 @@
   "addr": ":8081",
   "log_dir": "log",
   "data_dir": "data",
-  "training_material_path": "C:/Users/owner/Documents/code/Whisdom/library",
+  "training_material_path": "library",
   "model": {
     "provider": "ollama",
     "name": "gemma3:1b",

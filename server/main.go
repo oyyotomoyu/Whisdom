@@ -25,6 +25,7 @@ import (
 	"github.com/whisdom/server/logs"
 	"github.com/whisdom/server/storage"
 	"github.com/whisdom/server/system"
+	"github.com/whisdom/server/webui"
 )
 
 func main() {
@@ -87,9 +88,13 @@ func run() error {
 		RAG:    ai.NewVectorRAG(store, embedder),
 	}
 
+	rootMux := http.NewServeMux()
+	rootMux.Handle("/api/", apis.NewRouter(app))
+	rootMux.Handle("/", webui.Handler())
+
 	httpServer := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           apis.NewRouter(app),
+		Handler:           rootMux,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

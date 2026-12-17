@@ -1,2 +1,11 @@
 unit_test/reports/
 .env
+
+# Real client build output embedded into the server binary (see Makefile's
+# build target and server/webui). index.html stays tracked as a placeholder
+# so `go build`/`go test` work from a fresh clone before any client build;
+# expect it to show modified after a real `make build`.
+server/webui/dist/assets/
+
+# Compiled installer output (installer/whisdom.iss builds this).
+installer/dist/

@@ -1,4 +1,7 @@
 BINARY := whisdom-server
+ifeq ($(OS),Windows_NT)
+BINARY := whisdom-server.exe
+endif
 
 # Must match config/default.json's model.name / model.embedding_model.
 OLLAMA_MODEL := gemma3:1b
