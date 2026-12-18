@@ -272,31 +272,16 @@ The development setup should make local testing easy while preserving the same A
 
 The platform should define a lowest practical server PC target that can run the web server, database, file processing, vector search, and local Gemma 4 inference.
 
-## Minimum Practical Target
+## Hardware Tiers
 
-```text
-CPU:      8-core modern x86_64 or ARM64 processor
-RAM:      32 GB
-GPU:      NVIDIA GPU with 12 GB VRAM
-Storage:  1 TB NVMe SSD
-Network:  Gigabit Ethernet
-OS:       Linux server distribution
-```
+| Tier | Users | GPU | RAM | Storage | Suggested model | Expected speed |
+|------|-------|-----|-----|---------|-----------------|----------------|
+| 0. Demo / Trial | 1–3, proof of concept | No GPU needed; an 8-core CPU is enough | 16 GB | 256 GB SSD | `gemma3:4b` | Slow (about 5–10 characters per second), but usable |
+| 1. Small | 1–10 | 12 GB VRAM (e.g. RTX 3060 12GB) | 32 GB | 512 GB–1 TB SSD | `gemma3:12b` | Smooth |
+| 2. Medium | 10–50 | 16–24 GB VRAM | 64 GB | 1–2 TB SSD | `gemma3:12b` with several requests at once, or `gemma3:27b` | Very smooth |
+| 3. Large | 50+ | 24–32 GB VRAM or more, or multiple GPUs | 128 GB | 2 TB+ SSD | `gemma3:27b` or larger | Run the model on its own dedicated machine |
 
-This target is intended for small teams, light concurrent usage, and quantized local inference.
-
-## Recommended Target
-
-```text
-CPU:      12-core or better modern processor
-RAM:      64 GB
-GPU:      NVIDIA GPU with 16 GB or more VRAM
-Storage:  2 TB NVMe SSD
-Network:  Gigabit Ethernet or better
-OS:       Linux server distribution
-```
-
-The recommended target gives more room for larger documents, more users, faster indexing, and smoother AI responses.
+Tier 1 is the lowest practical target for daily production use. See [hardware.md](hardware.md) for the full specification of each tier.
 
 ## Notes
 

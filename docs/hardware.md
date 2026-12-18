@@ -8,78 +8,64 @@ AI compute is the primary hardware sizing factor. The target model capability, m
 
 ---
 
-# Minimum Practical Server PC
+# Hardware Tiers
 
-This is the lowest practical target for a small team using quantized local inference and light concurrent usage.
+Pick the tier that matches the number of users. The suggested model is the Ollama model tag to run on that hardware.
+
+| Tier | Users | GPU | RAM | Storage | Suggested model | Expected speed |
+|------|-------|-----|-----|---------|-----------------|----------------|
+| 0. Demo / Trial | 1–3, proof of concept | No GPU needed; an 8-core CPU is enough | 16 GB | 256 GB SSD | `gemma3:4b` | Slow (about 5–10 characters per second), but usable |
+| 1. Small | 1–10 | 12 GB VRAM (e.g. RTX 3060 12GB) | 32 GB | 512 GB–1 TB SSD | `gemma3:12b` | Smooth |
+| 2. Medium | 10–50 | 16–24 GB VRAM | 64 GB | 1–2 TB SSD | `gemma3:12b` with several requests at once, or `gemma3:27b` | Very smooth |
+| 3. Large | 50+ | 24–32 GB VRAM or more, or multiple GPUs | 128 GB | 2 TB+ SSD | `gemma3:27b` or larger | Run the model on its own dedicated machine |
+
+## Tier 0 — Demo / Trial
+
+```text
+CPU:      8-core modern x86_64 or ARM64 processor
+RAM:      16 GB
+GPU:      None (CPU inference)
+Storage:  256 GB SSD
+Model:    gemma3:4b
+```
+
+For demos, trials, and proofs of concept with 1–3 people. Responses are slow (about 5–10 characters per second) but usable. Not intended for daily production use.
+
+## Tier 1 — Small
 
 ```text
 CPU:      8-core modern x86_64 or ARM64 processor
 RAM:      32 GB
-GPU:      NVIDIA GPU with 12 GB VRAM
-Storage:  1 TB NVMe SSD
-Network:  Gigabit Ethernet
-OS:       Linux server distribution
+GPU:      NVIDIA GPU with 12 GB VRAM (e.g. RTX 3060 12GB)
+Storage:  512 GB–1 TB NVMe SSD
+Model:    gemma3:12b
 ```
 
-Expected use:
+For small teams of 1–10 users. Chat responses are smooth. Schedule heavy indexing and training jobs outside work hours.
 
-* Small business deployment
-* Light concurrent chat usage
-* Small to medium document library
-* Quantized Gemma 4 inference
-* RAG-based knowledge retrieval
-* Training or heavy processing scheduled during off-hours
-
-This target should avoid running large training jobs while many users are actively chatting.
-
----
-
-# Recommended Server PC
-
-This target gives the platform more room for smoother AI responses, larger document libraries, and more concurrent usage.
+## Tier 2 — Medium
 
 ```text
-CPU:      12-core or better modern x86_64 processor
+CPU:      12-core or better modern processor
 RAM:      64 GB
-GPU:      NVIDIA GPU with 16 GB or more VRAM
-Storage:  2 TB NVMe SSD
-Network:  Gigabit Ethernet or better
-OS:       Linux server distribution
+GPU:      NVIDIA GPU with 16–24 GB VRAM
+Storage:  1–2 TB NVMe SSD
+Model:    gemma3:12b (several concurrent requests) or gemma3:27b
 ```
 
-Expected use:
+For 10–50 users. Run `gemma3:12b` to serve several requests at the same time, or `gemma3:27b` for higher quality answers; either runs very smoothly.
 
-* Small to medium business deployment
-* More concurrent users
-* Larger material library
-* Faster document processing
-* Better model response latency
-* More comfortable RAG and embedding workloads
-* Limited training or adapter jobs
-
----
-
-# Higher Performance Server
-
-For heavier workloads, use a stronger GPU and more memory.
+## Tier 3 — Large
 
 ```text
 CPU:      16-core or better processor
 RAM:      128 GB
-GPU:      NVIDIA GPU with 24 GB or more VRAM
-Storage:  4 TB NVMe SSD or larger
-Network:  2.5 GbE / 10 GbE
-OS:       Linux server distribution
+GPU:      24–32 GB VRAM or more, or multiple GPUs
+Storage:  2 TB+ NVMe SSD
+Model:    gemma3:27b or larger
 ```
 
-Expected use:
-
-* Larger number of users
-* Large internal document collections
-* Faster embedding and indexing
-* Longer model context
-* Larger local model variants
-* Training jobs on the same machine
+For 50+ users. Run model inference on its own dedicated machine, separate from the Whisdom server (see [Scaling Options](#scaling-options)).
 
 ---
 
@@ -108,17 +94,19 @@ When hardware resources are limited, preserve reliable chat inference first. Tra
 
 # CPU
 
-Minimum:
+Tier 0–1:
 
 ```text
 8 cores
 ```
 
-Recommended:
+Tier 2–3:
 
 ```text
-12 cores or more
+12 cores or more (16+ for Tier 3)
 ```
+
+On Tier 0 the CPU also runs the model, so all 8 cores matter.
 
 CPU is used for:
 
@@ -137,22 +125,11 @@ If OCR, audio transcription, or CPU-based embedding is used, more CPU cores will
 
 # Memory
 
-Minimum:
-
 ```text
-32 GB RAM
-```
-
-Recommended:
-
-```text
-64 GB RAM
-```
-
-Higher performance:
-
-```text
-128 GB RAM
+Tier 0 (Demo):    16 GB RAM
+Tier 1 (Small):   32 GB RAM
+Tier 2 (Medium):  64 GB RAM
+Tier 3 (Large):   128 GB RAM
 ```
 
 RAM is used for:
@@ -172,22 +149,11 @@ Running the model, vector database, and document processing on the same machine 
 
 # GPU
 
-Minimum:
-
 ```text
-NVIDIA GPU with 12 GB VRAM
-```
-
-Recommended:
-
-```text
-NVIDIA GPU with 16 GB or more VRAM
-```
-
-Higher performance:
-
-```text
-NVIDIA GPU with 24 GB or more VRAM
+Tier 0 (Demo):    No GPU (CPU inference, gemma3:4b)
+Tier 1 (Small):   12 GB VRAM, e.g. RTX 3060 12GB (gemma3:12b)
+Tier 2 (Medium):  16–24 GB VRAM (gemma3:12b concurrent, or gemma3:27b)
+Tier 3 (Large):   24–32 GB+ VRAM or multiple GPUs (gemma3:27b or larger)
 ```
 
 GPU is used for:
@@ -212,16 +178,11 @@ If the GPU has limited VRAM, use quantized inference, choose a smaller model var
 
 # Storage
 
-Minimum:
-
 ```text
-1 TB NVMe SSD
-```
-
-Recommended:
-
-```text
-2 TB NVMe SSD
+Tier 0 (Demo):    256 GB SSD
+Tier 1 (Small):   512 GB–1 TB NVMe SSD
+Tier 2 (Medium):  1–2 TB NVMe SSD
+Tier 3 (Large):   2 TB+ NVMe SSD
 ```
 
 Storage is used for:
@@ -320,12 +281,22 @@ The OS should support:
 
 # Deployment Sizes
 
+## Demo / Trial
+
+```text
+Users:      1-3
+Documents:  Small
+Hardware:   Tier 0
+```
+
+Good for evaluating Whisdom before buying a GPU server.
+
 ## Small Team
 
 ```text
 Users:      1-10
 Documents:  Small to medium
-Hardware:   Minimum practical server PC
+Hardware:   Tier 1
 ```
 
 Use RAG for knowledge. Schedule heavy indexing and training jobs outside work hours.
@@ -335,7 +306,7 @@ Use RAG for knowledge. Schedule heavy indexing and training jobs outside work ho
 ```text
 Users:      10-50
 Documents:  Medium to large
-Hardware:   Recommended server PC
+Hardware:   Tier 2
 ```
 
 Use background queues for material processing. Monitor GPU memory, response latency, and storage growth.
@@ -345,7 +316,7 @@ Use background queues for material processing. Monitor GPU memory, response late
 ```text
 Users:      50+
 Documents:  Large
-Hardware:   Higher performance server or split services
+Hardware:   Tier 3, with model inference on a dedicated machine
 ```
 
 Consider separating:
